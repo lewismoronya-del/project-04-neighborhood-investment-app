@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ArrowUpRight, BookOpen, ChartNoAxesCombined, CircleDollarSign, LogOut, Search, ShieldCheck, Wallet } from "lucide-react";
 import { authClient } from "./lib/auth-client";
+
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8787";
 
 const testInstruments = [
   { symbol: "SCOM", name: "Safaricom PLC" },
@@ -55,6 +57,30 @@ function AuthScreen() {
 }
 
 function Dashboard({ name, email, onSignOut }: { name: string; email: string; onSignOut: () => void }) {
+  const [paperAccount, setPaperAccount] = useState<{ available_cash_minor: number; currency: string } | null>(null);
+  const [accountState, setAccountState] = useState<"loading" | "ready" | "error">("loading");
+
+  useEffect(() => {
+    let active = true;
+    fetch(`${apiBaseUrl}/api/v1/users/me`, { credentials: "include" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Could not load your account.");
+        return response.json() as Promise<{ success: boolean; data: { paperAccount: { available_cash_minor: number; currency: string } | null } }>;
+      })
+      .then((body) => {
+        if (!active) return;
+        if (!body.success || !body.data.paperAccount) throw new Error("Your paper account has not been provisioned.");
+        setPaperAccount(body.data.paperAccount);
+        setAccountState("ready");
+      })
+      .catch(() => { if (active) setAccountState("error"); });
+    return () => { active = false; };
+  }, []);
+
+  const buyingPower = paperAccount
+    ? new Intl.NumberFormat("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(paperAccount.available_cash_minor / 100)
+    : null;
+
   return (
     <main className="app-shell">
       <aside className="sidebar">
@@ -81,7 +107,7 @@ function Dashboard({ name, email, onSignOut }: { name: string; email: string; on
         </section>
 
         <section className="metric-grid" id="portfolio">
-          <article className="metric-card featured"><div className="metric-label"><Wallet size={16} /> Virtual buying power</div><div className="metric-value">Not provisioned</div><div className="metric-foot">Your paper account will appear after onboarding is connected.</div></article>
+          <article className="metric-card featured"><div className="metric-label"><Wallet size={16} /> Virtual buying power</div><div className="metric-value">{accountState === "loading" ? "Loading…" : accountState === "ready" ? `KSh ${buyingPower}` : "Unavailable"}</div><div className="metric-foot">{accountState === "ready" ? "Persisted virtual cash balance · Not real money" : accountState === "error" ? "Could not retrieve the paper account from the API." : "Retrieving your account from D1…"}</div></article>
           <article className="metric-card"><div className="metric-label"><CircleDollarSign size={16} /> Portfolio value</div><div className="metric-value">—</div><div className="metric-foot">No persisted holdings yet</div></article>
           <article className="metric-card"><div className="metric-label"><ChartNoAxesCombined size={16} /> Total return</div><div className="metric-value">—</div><div className="metric-foot">Performance will appear after your first practice trade.</div></article>
         </section>
