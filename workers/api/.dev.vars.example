@@ -1,0 +1,5 @@
+# Copy this file to workers/api/.dev.vars and replace the placeholders.
+# Never commit workers/api/.dev.vars.
+BETTER_AUTH_SECRET=REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_32_CHARACTERS
+BETTER_AUTH_URL=http://localhost:8787
+WEB_ORIGIN=http://localhost:5173
