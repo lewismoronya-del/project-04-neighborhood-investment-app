@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { getMigrations } from "better-auth/db/migration";
 import { cors } from "hono/cors";
 import { createAuth } from "./auth";
 import type { Bindings } from "./types";
@@ -13,6 +14,17 @@ app.use("*", cors({
 }));
 
 // Better Auth owns its authentication routes and session lifecycle.
+app.post("/dev/bootstrap-auth-schema", async (c) => {
+  if (c.env.APP_ENV !== "development") return c.notFound();
+  const supplied = c.req.header("x-bootstrap-secret");
+  if (!c.env.AUTH_SCHEMA_BOOTSTRAP_SECRET || supplied !== c.env.AUTH_SCHEMA_BOOTSTRAP_SECRET) {
+    return c.json({ success: false, error: { code: "FORBIDDEN", message: "Invalid bootstrap credentials." } }, 403);
+  }
+  const auth = createAuth(c.env);
+  const migrations = await getMigrations(auth.options);
+  await migrations.runMigrations();
+  return c.json({ success: true, data: { schema: "applied", tablesToCreate: migrations.toBeCreated.length, tablesToAlter: migrations.toBeAdded.length } });
+});
 app.on(["GET", "POST"], "/auth/*", (c) => createAuth(c.env).handler(c.req.raw));
 
 app.get("/health", async (c) => {
