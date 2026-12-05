@@ -1,0 +1,6 @@
+export type Bindings = {
+  DB: D1Database;
+  APP_ENV: "development" | "test" | "production";
+  BETTER_AUTH_SECRET: string;
+  BETTER_AUTH_URL: string;
+};
