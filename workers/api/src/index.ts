@@ -16,7 +16,7 @@ app.use("*", cors({
 
 // Better Auth owns its authentication routes and session lifecycle.
 app.post("/dev/bootstrap-auth-schema", async (c) => {
-  if (c.env.APP_ENV !== "development") return c.notFound();
+  if (c.env.APP_ENV !== "development" || c.env.ALLOW_AUTH_SCHEMA_BOOTSTRAP !== "true") return c.notFound();
   const supplied = c.req.header("x-bootstrap-secret");
   if (!c.env.AUTH_SCHEMA_BOOTSTRAP_SECRET || supplied !== c.env.AUTH_SCHEMA_BOOTSTRAP_SECRET) {
     return c.json({ success: false, error: { code: "FORBIDDEN", message: "Invalid bootstrap credentials." } }, 403);
