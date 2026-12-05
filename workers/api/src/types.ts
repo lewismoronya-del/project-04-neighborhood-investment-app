@@ -3,4 +3,5 @@ export type Bindings = {
   APP_ENV: "development" | "test" | "production";
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
+  WEB_ORIGIN: string;
 };
