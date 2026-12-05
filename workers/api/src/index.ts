@@ -3,6 +3,7 @@ import { getMigrations } from "better-auth/db/migration";
 import { cors } from "hono/cors";
 import { createAuth } from "./auth";
 import type { Bindings } from "./types";
+import { provisionUser } from "./services/user-provisioning";
 
 const app = new Hono<{ Bindings: Bindings }>().basePath("/api/v1");
 
@@ -26,6 +27,39 @@ app.post("/dev/bootstrap-auth-schema", async (c) => {
   return c.json({ success: true, data: { schema: "applied", tablesToCreate: migrations.toBeCreated.length, tablesToAlter: migrations.toBeAdded.length } });
 });
 app.on(["GET", "POST"], "/auth/*", (c) => createAuth(c.env).handler(c.req.raw));
+
+app.get("/users/me", async (c) => {
+  const auth = createAuth(c.env);
+  const session = await auth.api.getSession({ headers: c.req.raw.headers });
+  if (!session) {
+    return c.json({
+      success: false,
+      error: { code: "UNAUTHENTICATED", message: "Sign in to access this resource." },
+      meta: { requestId: crypto.randomUUID() },
+    }, 401);
+  }
+
+  // Idempotent recovery path if the post-signup provisioning hook was interrupted.
+  await provisionUser(c.env, { id: session.user.id, name: session.user.name });
+
+  const profile = await c.env.DB.prepare(
+    "SELECT display_name, experience_level, onboarding_completed FROM user_profiles WHERE user_id = ?",
+  ).bind(session.user.id).first();
+
+  const paperAccount = await c.env.DB.prepare(
+    "SELECT id, currency, available_cash_minor, reserved_cash_minor, status FROM paper_accounts WHERE user_id = ?",
+  ).bind(session.user.id).first();
+
+  return c.json({
+    success: true,
+    data: {
+      user: { id: session.user.id, name: session.user.name, email: session.user.email },
+      profile,
+      paperAccount,
+    },
+    meta: { requestId: crypto.randomUUID() },
+  });
+});
 
 app.get("/health", async (c) => {
   let database: "connected" | "unavailable" = "unavailable";
