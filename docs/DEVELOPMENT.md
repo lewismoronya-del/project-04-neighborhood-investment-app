@@ -13,15 +13,7 @@ corepack enable
 pnpm install
 ```
 
-## 2. Start the frontend
-
-```powershell
-pnpm dev:web
-```
-
-Open http://localhost:5173.
-
-## 3. Create the D1 database
+## 2. Create the D1 database
 
 Authenticate Wrangler with your Cloudflare account:
 
@@ -32,7 +24,7 @@ pnpm --filter @project-04/api exec wrangler d1 create project-04-db
 
 Copy the returned database ID into `workers/api/wrangler.toml`, replacing `REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID`.
 
-## 4. Configure local Worker secrets
+## 3. Configure local Worker secrets
 
 Copy the template:
 
@@ -40,31 +32,72 @@ Copy the template:
 Copy-Item workers/api/.dev.vars.example workers/api/.dev.vars
 ```
 
-Generate a secret locally (do not paste it into GitHub):
+Generate two separate random secrets:
 
 ```powershell
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-Put the generated value in `workers/api/.dev.vars` as `BETTER_AUTH_SECRET`. Keep `BETTER_AUTH_URL=http://localhost:8787` and `WEB_ORIGIN=http://localhost:5173` for local development.
+Use one value for `BETTER_AUTH_SECRET` and a different value for `AUTH_SCHEMA_BOOTSTRAP_SECRET` in `workers/api/.dev.vars`. Keep these local values out of GitHub.
 
-## 5. Run the API
+Keep the local URLs as:
+- `BETTER_AUTH_URL=http://localhost:8787`
+- `WEB_ORIGIN=http://localhost:5173`
 
-In a second PowerShell window:
+## 4. Start the API
+
+In a PowerShell terminal:
 
 ```powershell
 pnpm dev:api
 ```
 
-Check http://localhost:8787/api/v1/health. A successful D1 connection should report `database: "connected"`.
+The Worker runs at http://localhost:8787.
 
-## 6. Database migrations
+## 5. Initialise Better Auth's D1 schema
 
-Do not apply application migrations until the Better Auth schema and the app migration sequence have been generated and reviewed together. This avoids foreign-key references to an incorrect Better Auth schema. The application uses Cloudflare D1 (SQLite), not PostgreSQL.
+In a second PowerShell terminal, replace the example secret with the value you placed in `AUTH_SCHEMA_BOOTSTRAP_SECRET`:
 
-## 7. Tests
+```powershell
+$headers = @{ "x-bootstrap-secret" = "PASTE_YOUR_LOCAL_BOOTSTRAP_SECRET" }
+Invoke-RestMethod -Method Post -Uri "http://localhost:8787/api/v1/dev/bootstrap-auth-schema" -Headers $headers
+```
 
-After dependencies are installed and test scripts are present:
+This endpoint exists only when `APP_ENV=development`; it returns 404 in production. It uses Better Auth's official D1-compatible programmatic migration mechanism. Do not expose this development endpoint or bootstrap secret publicly.
+
+## 6. Apply application migrations
+
+After Better Auth's `user`, `session`, `account`, and `verification` tables have been created:
+
+```powershell
+pnpm --filter @project-04/api exec wrangler d1 migrations apply project-04-db --local
+```
+
+The application migrations create user profiles, market data, watchlists, paper-trading accounts and ledger, portfolio, education, and system tables.
+
+## 7. Seed synthetic NSE fixtures
+
+```powershell
+pnpm --filter @project-04/api exec wrangler d1 execute project-04-db --local --file=../../database/seeds/0001_test_nse_fixtures.sql
+```
+
+The seed contains real company identifiers but synthetic test prices. Every quote is tagged `SIMULATED` and comes from a `TEST` source. These values are not official NSE prices.
+
+## 8. Start the frontend
+
+In another PowerShell terminal:
+
+```powershell
+pnpm dev:web
+```
+
+Open http://localhost:5173, create a test account, sign out, and sign back in. The API must be running and the local D1 schema must be initialised.
+
+## 9. Health check and tests
+
+Open http://localhost:8787/api/v1/health. A successful D1 connection should report `database: "connected"`.
+
+Then run:
 
 ```powershell
 pnpm typecheck
@@ -75,6 +108,6 @@ pnpm test
 ## Notes
 
 - Local `.dev.vars` and all real secrets are ignored by Git.
-- The first seeded instruments and prices will be synthetic fixtures, explicitly marked TEST/SIMULATED.
-- Never use the test prices as investment advice or as representations of actual NSE prices.
-- Do not connect real-money deposits or brokerage execution to this MVP.
+- Local D1 and remote D1 are separate environments. These instructions apply to local development only.
+- Do not run production migrations or use remote D1 until local schema, auth, and data checks pass.
+- Never connect real-money deposits or brokerage execution to this MVP.
