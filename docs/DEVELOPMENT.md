@@ -63,7 +63,7 @@ $headers = @{ "x-bootstrap-secret" = "PASTE_YOUR_LOCAL_BOOTSTRAP_SECRET" }
 Invoke-RestMethod -Method Post -Uri "http://localhost:8787/api/v1/dev/bootstrap-auth-schema" -Headers $headers
 ```
 
-This endpoint exists only when `APP_ENV=development`; it returns 404 in production. It uses Better Auth's official D1-compatible programmatic migration mechanism. Do not expose this development endpoint or bootstrap secret publicly.
+This endpoint requires both `APP_ENV=development` and `ALLOW_AUTH_SCHEMA_BOOTSTRAP=true` from your local `.dev.vars`; it returns 404 unless both conditions hold. It uses Better Auth's official D1-compatible programmatic migration mechanism. Do not enable this flag or expose the bootstrap secret in production.
 
 ## 6. Apply application migrations
 
@@ -92,6 +92,15 @@ pnpm dev:web
 ```
 
 Open http://localhost:5173, create a test account, sign out, and sign back in. The API must be running and the local D1 schema must be initialised.
+
+Alternatively, create throwaway test accounts through Better Auth using the script. Use your own local test passwords and never commit them:
+
+```powershell
+$env:PROJECT04_TEST_USERS = '[{"name":"Test One","email":"test1@example.com","password":"Choose-A-Local-Test-Password-1!"},{"name":"Test Two","email":"test2@example.com","password":"Choose-A-Local-Test-Password-2!"}]'
+pnpm seed:test-users
+Remove-Item Env:PROJECT04_TEST_USERS
+```
+
 
 ## 9. Health check and tests
 
