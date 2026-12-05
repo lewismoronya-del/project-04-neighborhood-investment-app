@@ -40,7 +40,15 @@ app.get("/users/me", async (c) => {
   }
 
   // Idempotent recovery path if the post-signup provisioning hook was interrupted.
-  await provisionUser(c.env, { id: session.user.id, name: session.user.name });
+  const profileExists = await c.env.DB.prepare(
+    "SELECT user_id FROM user_profiles WHERE user_id = ?",
+  ).bind(session.user.id).first();
+  const accountExists = await c.env.DB.prepare(
+    "SELECT id FROM paper_accounts WHERE user_id = ?",
+  ).bind(session.user.id).first();
+  if (!profileExists || !accountExists) {
+    await provisionUser(c.env, { id: session.user.id, name: session.user.name });
+  }
 
   const profile = await c.env.DB.prepare(
     "SELECT display_name, experience_level, onboarding_completed FROM user_profiles WHERE user_id = ?",
