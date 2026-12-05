@@ -5,4 +5,5 @@ export type Bindings = {
   BETTER_AUTH_URL: string;
   WEB_ORIGIN: string;
   AUTH_SCHEMA_BOOTSTRAP_SECRET: string;
+  ALLOW_AUTH_SCHEMA_BOOTSTRAP?: string;
 };
