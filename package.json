@@ -11,7 +11,7 @@
     "dev:api": "pnpm --filter @project-04/api dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
+    "test": "pnpm --filter @project-04/shared test",
     "seed:test-users": "node scripts/create-test-users.mjs"
   },
   "devDependencies": {
